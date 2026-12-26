@@ -28,3 +28,14 @@ ai_engine/bee-dectection/data/testing_data/
 ai_engine/analyze_bee_sound/Data/AUDIO-BEE-DATA/
 storage/captures/
 0_DEMO_VIDEO/
+
+# Docs, reports & artifacts
+*.md
+*.csv
+*.png
+note.txt
+.mimocode/
+ai_engine/analyze_bee_sound/features/
+ai_engine/analyze_bee_sound/weights/
+0_DEMO_VIDEO/DEMO_3.mp4
+0_DEMO_VIDEO/DEMO_3.mp4
