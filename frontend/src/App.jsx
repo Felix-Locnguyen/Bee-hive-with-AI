@@ -7,6 +7,7 @@ import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { Sheet } from './components/Sheet';
 import { Toast } from './components/Toast';
+import { AssistiveButton } from './components/AssistiveButton';
 import { Icon } from './components/Icons';
 import { Home } from './pages/Home';
 import { Hives } from './pages/Hives';
@@ -177,6 +178,7 @@ function AppLayout() {
         </Routes>
       </main>
       <BottomNav onOpenCam={handleOpenCam} />
+      <AssistiveButton />
       <Sheet />
       <Toast />
     </div>

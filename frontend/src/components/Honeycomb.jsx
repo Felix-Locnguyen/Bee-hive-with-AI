@@ -14,7 +14,10 @@ export function Honeycomb({ hives, filterZone, onSelectHive, matchesFilter }) {
     return <div className="empty">Không có thùng nào khớp bộ lọc.</div>;
   }
 
-  const zonesToDisplay = ZONES.filter(
+  const allZones = Array.from(
+    new Set([...ZONES, ...hives.map((h) => h.zone).filter(Boolean)])
+  );
+  const zonesToDisplay = allZones.filter(
     (z) => filterZone === 'all' || z === filterZone
   );
 

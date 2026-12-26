@@ -37,8 +37,13 @@ export const api = {
     return request(`/api/hives${qs ? '?' + qs : ''}`);
   },
 
-  // 3. Chi tiết thùng
+  // 3. Chi tiết thùng & tạo thùng mới
   getHive: (hiveId) => request(`/api/hives/${hiveId}`),
+  createHive: (data) =>
+    request('/api/hives', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   // 4. Nhật ký chăm sóc của thùng
   getHiveRecords: (hiveId) => request(`/api/hives/${hiveId}/records`),

@@ -29,27 +29,67 @@ export function Hives() {
     view: 'matrix', // 'matrix' | 'list'
   });
 
-  // Tải danh sách từ backend nếu kết nối được
-  useEffect(() => {
+  // Tải danh sách từ backend nếu kết nối được (bao gồm cả thùng mới tạo & khu vực mới)
+  const loadHives = () => {
     api.getHives()
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
-          const merged = HIVES_FALLBACK.map((fh) => {
-            const dbHive = data.find((d) => d.id === fh.n || d.code === fh.code);
-            if (!dbHive) return fh;
-            const normStatus = dbHive.status === 'watch' ? 'warn' : dbHive.status || fh.status;
-            return {
-              ...fh,
-              status: normStatus,
-              issue: dbHive.issue || fh.issue,
-              zone: dbHive.zone || fh.zone,
-            };
+          const mergedById = new Map();
+          HIVES_FALLBACK.forEach((fh) => mergedById.set(fh.n, fh));
+          data.forEach((dbHive) => {
+            const existing = mergedById.get(dbHive.id) || HIVES_FALLBACK.find((fh) => fh.code === dbHive.code);
+            const normStatus = dbHive.status === 'watch' ? 'warn' : dbHive.status || 'ok';
+            if (existing) {
+              mergedById.set(existing.n, {
+                ...existing,
+                code: dbHive.code || existing.code,
+                id: dbHive.code || existing.id,
+                status: normStatus,
+                issue: dbHive.issue ?? existing.issue,
+                zone: dbHive.zone || existing.zone,
+                breed: dbHive.breed || existing.breed,
+                age: dbHive.colony_age_months ?? existing.age,
+                yield: dbHive.honey_yield ?? existing.yield,
+              });
+            } else {
+              mergedById.set(dbHive.id, {
+                n: dbHive.id,
+                id: dbHive.code,
+                code: dbHive.code,
+                zone: dbHive.zone || 'A',
+                status: normStatus,
+                issue: dbHive.issue || '',
+                breed: dbHive.breed || 'Ong nội',
+                age: dbHive.colony_age_months ?? 0,
+                yield: dbHive.honey_yield ?? 0,
+                stage: 'new',
+                created: dbHive.qr_generated_at
+                  ? new Date(dbHive.qr_generated_at).getTime()
+                  : new Date(dbHive.created_at || Date.now()).getTime(),
+                t: null,
+                h: null,
+                act: null,
+                mins: 0,
+                hist: [],
+              });
+            }
           });
-          setHives(merged);
+          setHives(Array.from(mergedById.values()));
         }
       })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadHives();
+    const onCreated = () => loadHives();
+    window.addEventListener('vietbee:hive-created', onCreated);
+    return () => window.removeEventListener('vietbee:hive-created', onCreated);
   }, []);
+
+  const allZones = Array.from(
+    new Set([...ZONES, ...hives.map((h) => h.zone).filter(Boolean)])
+  );
 
   const counts = { ok: 0, warn: 0, bad: 0 };
   hives.forEach((h) => {
@@ -289,7 +329,7 @@ export function Hives() {
               onChange={(e) => setFilter({ ...filter, zone: e.target.value })}
             >
               <option value="all">Tất cả khu</option>
-              {ZONES.map((z) => (
+              {allZones.map((z) => (
                 <option key={z} value={z}>
                   Khu {z}
                 </option>

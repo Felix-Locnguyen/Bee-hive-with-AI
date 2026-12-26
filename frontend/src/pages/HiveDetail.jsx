@@ -75,6 +75,7 @@ export function HiveDetail() {
   const [hive, setHive] = useState(() => {
     return HIVES_FALLBACK.find((h) => h.n === hiveId) || HIVES_FALLBACK[0];
   });
+  const [hasIotDevice, setHasIotDevice] = useState(null); // null = loading, false = no device, true = connected
   const [range, setRange] = useState('24h');
   const [formType, setFormType] = useState('Kiểm tra');
   const [formStatus, setFormStatus] = useState(hive.status);
@@ -94,14 +95,30 @@ export function HiveDetail() {
         if (data && data.code) {
           setHive((prev) => ({
             ...prev,
+            id: data.code,
             code: data.code,
             zone: data.zone,
+            breed: data.breed || prev.breed,
+            age: data.colony_age_months ?? prev.age,
+            yield: data.honey_yield ?? prev.yield,
             status: data.status === 'watch' ? 'warn' : data.status,
             issue: data.issue || '',
           }));
         }
       })
       .catch(() => {});
+
+    api.getLatestReading(hiveId)
+      .then((reading) => {
+        if (reading && reading.id != null) {
+          setHasIotDevice(true);
+        } else {
+          setHasIotDevice(false);
+        }
+      })
+      .catch(() => {
+        setHasIotDevice(false);
+      });
   }, [hiveId]);
 
   // Vẽ mã QR
@@ -372,9 +389,9 @@ export function HiveDetail() {
               <Icon name="thermo" size={14} />
               Nhiệt độ
             </div>
-            <div className={`v ${tCls}`}>
-              {hive.t}
-              <small>°C</small>
+            <div className={`v ${hasIotDevice === false ? '' : tCls}`}>
+              {hasIotDevice === false ? '--' : hive.t}
+              {hasIotDevice !== false && <small>°C</small>}
             </div>
           </div>
           <div>
@@ -382,9 +399,9 @@ export function HiveDetail() {
               <Icon name="drop" size={14} />
               Độ ẩm
             </div>
-            <div className={`v ${hCls}`}>
-              {hive.h}
-              <small>%</small>
+            <div className={`v ${hasIotDevice === false ? '' : hCls}`}>
+              {hasIotDevice === false ? '--' : hive.h}
+              {hasIotDevice !== false && <small>%</small>}
             </div>
           </div>
           <div>
@@ -392,12 +409,17 @@ export function HiveDetail() {
               <Icon name="pulse" size={14} />
               Hoạt động
             </div>
-            <div className={`v ${aCls}`}>
-              {hive.act}
-              <small>/phút</small>
+            <div className={`v ${hasIotDevice === false ? '' : aCls}`}>
+              {hasIotDevice === false ? '--' : hive.act}
+              {hasIotDevice !== false && <small>/phút</small>}
             </div>
           </div>
         </div>
+        {hasIotDevice === false && (
+          <div className="hint" style={{ marginTop: 10, textAlign: 'center' }}>
+            Chưa kết nối thiết bị IoT — vui lòng kết nối thiết bị để xem dữ liệu nhiệt độ, độ ẩm và hoạt động.
+          </div>
+        )}
       </section>
 
       <section className="card camera-ai-card">
@@ -446,9 +468,15 @@ export function HiveDetail() {
             ))}
           </div>
         </div>
-        <div className="cb">
-          <canvas ref={chartRef} />
-        </div>
+        {hasIotDevice === false ? (
+          <div className="empty" style={{ marginTop: 12 }}>
+            Chưa có dữ liệu cảm biến — vui lòng kết nối thiết bị IoT để theo dõi nhiệt độ và độ ẩm.
+          </div>
+        ) : (
+          <div className="cb">
+            <canvas ref={chartRef} />
+          </div>
+        )}
       </section>
 
       <section className="card">
