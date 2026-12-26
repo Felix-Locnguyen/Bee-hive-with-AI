@@ -38,8 +38,7 @@ export function Home() {
   const [threatError, setThreatError] = useState('');
 
   const chColRef = useRef(null);
-  const chHoneyRef = useRef(null);
-  const chRevRef = useRef(null);
+  const chComboRef = useRef(null);
   const chStRef = useRef(null);
 
   useEffect(() => {
@@ -147,7 +146,7 @@ export function Home() {
       },
     };
 
-    let colChart, honeyChart, revChart, stChart;
+    let colChart, comboChart, stChart;
 
     if (chColRef.current) {
       colChart = new Chart(chColRef.current, {
@@ -177,41 +176,130 @@ export function Home() {
       });
     }
 
-    if (chHoneyRef.current) {
-      honeyChart = new Chart(chHoneyRef.current, {
+    if (chComboRef.current) {
+      const revenueLabelsPlugin = {
+        id: 'revenuePointLabels',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          const lineIndex = chart.data.datasets.findIndex((d) => d.type === 'line');
+          if (lineIndex === -1) return;
+          const meta = chart.getDatasetMeta(lineIndex);
+          if (!meta || meta.hidden) return;
+          const dataset = chart.data.datasets[lineIndex];
+          ctx.save();
+          ctx.font = '600 9px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = brown;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          meta.data.forEach((point, i) => {
+            const val = dataset.data[i];
+            if (val == null) return;
+            ctx.fillText(`${val.toFixed(1)}M`, point.x, point.y - 6);
+          });
+          ctx.restore();
+        },
+      };
+
+      comboChart = new Chart(chComboRef.current, {
         type: 'bar',
         data: {
           labels: MONTHS,
           datasets: [
             {
+              type: 'bar',
+              label: 'Sản lượng mật (kg)',
               data: DATA.honey,
+              yAxisID: 'y',
               borderRadius: 4,
+              order: 2,
               backgroundColor: DATA.honey.map((v, i) =>
                 i === hi ? brand : brand + '88'
               ),
             },
-          ],
-        },
-        options: baseOpts,
-      });
-    }
-
-    if (chRevRef.current) {
-      revChart = new Chart(chRevRef.current, {
-        type: 'bar',
-        data: {
-          labels: MONTHS,
-          datasets: [
             {
+              type: 'line',
+              label: 'Doanh thu (triệu VNĐ)',
               data: DATA.revenue,
-              borderRadius: 4,
-              backgroundColor: DATA.revenue.map((v, i) =>
-                i === ri ? brown : brown + '88'
-              ),
+              yAxisID: 'yRev',
+              borderColor: brown,
+              backgroundColor: brown,
+              borderWidth: 2,
+              tension: 0.25,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              pointBackgroundColor: '#FFFFFF',
+              pointBorderColor: brown,
+              pointBorderWidth: 2,
+              order: 1,
+              spanGaps: false,
             },
           ],
         },
-        options: baseOpts,
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 14 } },
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              display: true,
+              position: 'bottom',
+              labels: {
+                color: muted,
+                font: { size: 10 },
+                boxWidth: 10,
+                boxHeight: 10,
+                usePointStyle: true,
+              },
+            },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const val = ctx.parsed.y;
+                  if (val == null) return '';
+                  if (ctx.dataset.yAxisID === 'yRev') {
+                    return `Doanh thu: ${val.toFixed(1)}M VNĐ`;
+                  }
+                  return `Sản lượng mật: ${val} kg`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: 'Tháng',
+                color: muted,
+                font: { size: 10 },
+              },
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: muted, font: { size: 10 }, maxRotation: 0 },
+            },
+            y: {
+              type: 'linear',
+              position: 'left',
+              beginAtZero: true,
+              title: {
+                display: true,
+                text: 'kg',
+                color: muted,
+                font: { size: 10 },
+              },
+              grid: { color: line },
+              border: { display: false },
+              ticks: { color: muted, font: { size: 10 }, maxTicksLimit: 5 },
+            },
+            yRev: {
+              type: 'linear',
+              position: 'right',
+              display: false,
+              beginAtZero: true,
+            },
+          },
+        },
+        plugins: [revenueLabelsPlugin],
       });
     }
 
@@ -240,8 +328,7 @@ export function Home() {
 
     return () => {
       colChart?.destroy();
-      honeyChart?.destroy();
-      revChart?.destroy();
+      comboChart?.destroy();
       stChart?.destroy();
     };
   }, [counts, hi, ri]);
@@ -327,21 +414,11 @@ export function Home() {
 
       <section className="card">
         <div className="hd">
-          <h2>Sản lượng mật</h2>
-          <span className="hint">kg / tháng</span>
+          <h2>Sản lượng mật &amp; Doanh thu</h2>
+          <span className="hint">kg &amp; triệu VNĐ / tháng</span>
         </div>
         <div className="cb">
-          <canvas ref={chHoneyRef} />
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="hd">
-          <h2>Doanh thu</h2>
-          <span className="hint">triệu VNĐ / tháng</span>
-        </div>
-        <div className="cb">
-          <canvas ref={chRevRef} />
+          <canvas ref={chComboRef} />
         </div>
       </section>
 
