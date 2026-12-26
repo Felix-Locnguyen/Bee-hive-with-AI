@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +26,15 @@ async def _code_taken(db: AsyncSession, code: str, exclude_id: int | None = None
     if exclude_id is not None:
         stmt = stmt.where(Hive.id != exclude_id)
     return (await db.scalars(stmt)).first() is not None
+
+
+async def _next_hive_code(db: AsyncSession) -> str:
+    codes = (await db.scalars(select(Hive.code))).all()
+    max_num = 0
+    for c in codes:
+        if c and c.upper().startswith("V") and c[1:].isdigit():
+            max_num = max(max_num, int(c[1:]))
+    return f"V{max_num + 1}"
 
 
 @router.get("/stats")
@@ -70,9 +80,18 @@ async def get_hive(hive_id: int, db: AsyncSession = Depends(get_db)):
 async def create_hive(data: HiveCreate, db: AsyncSession = Depends(get_db)):
     if await db.get(Farm, data.farm_id) is None:
         raise HTTPException(status_code=404, detail="farm_id khong ton tai")
-    if await _code_taken(db, data.code):
+    payload = data.model_dump()
+    if not payload.get("code"):
+        payload["code"] = await _next_hive_code(db)
+    elif await _code_taken(db, payload["code"]):
         raise HTTPException(status_code=409, detail="Ma so hive da ton tai")
-    hive = Hive(**data.model_dump())
+    if not payload.get("name"):
+        breed_label = payload.get("breed") or "Ong"
+        payload["name"] = f"{breed_label} {payload['code']}"
+    payload["honey_yield"] = 0.0
+    if payload.get("qr_generated_at") is None:
+        payload["qr_generated_at"] = datetime.now(timezone.utc)
+    hive = Hive(**payload)
     db.add(hive)
     await db.flush()
     if not await sync_hive_camera_config(db, hive):
